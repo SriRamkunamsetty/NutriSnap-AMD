@@ -1,0 +1,37 @@
+# NutriSnap AI — AMD ROCm Docker Image
+# ======================================
+# Build:
+#   docker build -t nutrisnap-amd:latest .
+#
+# Run (AMD GPU passthrough):
+#   docker run --device=/dev/kfd --device=/dev/dri \
+#              --group-add video --group-add render \
+#              -p 8000:8000 nutrisnap-amd:latest
+
+FROM rocm/pytorch:rocm6.0_ubuntu22.04_py3.10_pytorch_2.3.0
+
+LABEL maintainer="NutriSnap AI Team"
+LABEL description="NutriSnap AI — AMD ROCm GPU inference server"
+LABEL rocm.version="6.0"
+
+# System deps
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libgl1 libglib2.0-0 libsm6 libxrender1 libxext6 \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# Python deps
+COPY requirements_amd.txt .
+RUN pip install --no-cache-dir -r requirements_amd.txt
+
+# App source
+COPY . .
+
+# Expose FastAPI port
+EXPOSE 8000
+
+ENV PYTHONUNBUFFERED=1
+ENV HSA_OVERRIDE_GFX_VERSION=11.0.0
+
+CMD ["uvicorn", "api_server:app", "--host", "0.0.0.0", "--port", "8000"]
